@@ -1504,8 +1504,15 @@
             }
         }
 
-        document.getElementById('result-newspaper').addEventListener('dblclick', function(e) {
-            if (window.getSelection().toString().length > 0) return;
+        const newspaperEl = document.getElementById('result-newspaper');
+
+        // กันไม่ให้เบราว์เซอร์คลุมดำคำเมื่อดับเบิลคลิก (เดิมการคลุมดำนี้ทำให้ตัวคัดลอกด้านล่างหยุดทำงาน)
+        newspaperEl.addEventListener('mousedown', function(e) {
+            if (e.detail > 1) e.preventDefault();
+        });
+
+        newspaperEl.addEventListener('dblclick', function(e) {
+            window.getSelection().removeAllRanges();
 
             const styles = document.querySelector('style').innerHTML;
             const fonts = `<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,900;1,400;1,900&family=Pridi:wght@700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
