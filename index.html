@@ -195,6 +195,8 @@
         .btn-nyt:hover { background: #f8f9fa; color: #212529; border: 1px solid #212529; }
         .btn-thai { background: #b91d1d; font-family: 'Sarabun'; }
         .btn-thai:hover { background: #f8f9fa; color: #b91d1d; border: 1px solid #b91d1d; }
+        .btn-export { background: #198754; font-family: 'Sarabun'; }
+        .btn-export:hover { background: #f8f9fa; color: #198754; border: 1px solid #198754; }
         
         .result-container { 
             background: white; 
@@ -639,6 +641,7 @@
             <button class="btn-proofread" onclick="compareTexts()">Show Proofread Marks</button>
             <button class="btn-nyt" onclick="generateNewspaper('en')">Read as English Newspaper</button>
             <button class="btn-thai" onclick="generateNewspaper('th')">Read as Thai Newspaper</button>
+            <button class="btn-export" id="exportBtn" onclick="exportNewspaperHTML()" title="Copy the newspaper as a complete HTML file to the clipboard">📤 Export HTML</button>
         </div>
 
         <div class="result-container" id="result-proofread">
@@ -1504,14 +1507,26 @@
             }
         }
 
-        document.getElementById('result-newspaper').addEventListener('dblclick', function(e) {
-            if (window.getSelection().toString().length > 0) return;
+        const newspaperEl = document.getElementById('result-newspaper');
+
+        // กันไม่ให้เบราว์เซอร์คลุมดำคำเมื่อดับเบิลคลิก (เดิมการคลุมดำนี้ทำให้ตัวคัดลอกด้านล่างหยุดทำงาน)
+        newspaperEl.addEventListener('mousedown', function(e) {
+            if (e.detail > 1) e.preventDefault();
+        });
+
+        // สร้างโค้ด HTML ฉบับเต็มของหน้าหนังสือพิมพ์ แล้วคัดลอกไว้บน clipboard
+        // ใช้ร่วมกันทั้งปุ่ม Export HTML และการดับเบิลคลิกที่หน้าหนังสือพิมพ์
+        async function exportNewspaperHTML() {
+            if (getComputedStyle(newspaperEl).display === 'none') {
+                alert('Please generate the newspaper first (Read as English/Thai Newspaper), then export.');
+                return;
+            }
 
             const styles = document.querySelector('style').innerHTML;
             const fonts = `<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,900;1,400;1,900&family=Pridi:wght@700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
             <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">`;
             
-            const newspaperNode = this.cloneNode(true);
+            const newspaperNode = newspaperEl.cloneNode(true);
             newspaperNode.style.display = 'block';
             newspaperNode.style.margin = '40px auto';
 
@@ -1532,38 +1547,54 @@
         </body>
         </html>`;
 
-            navigator.clipboard.writeText(htmlContent).then(() => {
-                const toast = document.createElement('div');
-                toast.innerHTML = '✅ <b>Copied!</b><br>HTML code copied successfully.<br><span style="font-size:12px; font-weight:normal;">You can paste it into a new .html file.</span>';
-                Object.assign(toast.style, {
-                    position: 'fixed',
-                    bottom: '30px',
-                    right: '30px',
-                    background: '#212529',
-                    color: 'white',
-                    padding: '15px 20px',
-                    borderRadius: '8px',
-                    boxShadow: '0 8px 16px rgba(0,0,0,0.2)',
-                    fontFamily: 'Sarabun, sans-serif',
-                    zIndex: '9999',
-                    opacity: '0',
-                    transition: 'opacity 0.3s ease-in-out',
-                    textAlign: 'center',
-                    lineHeight: '1.4'
-                });
-                document.body.appendChild(toast);
-                
-                setTimeout(() => toast.style.opacity = '1', 10);
-                
-                setTimeout(() => {
-                    toast.style.opacity = '0';
-                    setTimeout(() => toast.remove(), 300);
-                }, 3500);
-                
-            }).catch(err => {
+            try {
+                await navigator.clipboard.writeText(htmlContent);
+            } catch (err) {
                 console.error('Copy failed:', err);
                 alert('An error occurred while copying HTML code.');
+                return;
+            }
+
+            const exportBtn = document.getElementById('exportBtn');
+            if (exportBtn) {
+                exportBtn.innerHTML = '✅ Copied!';
+                clearTimeout(exportBtn._resetTimer);
+                exportBtn._resetTimer = setTimeout(() => {
+                    exportBtn.innerHTML = '📤 Export HTML';
+                }, 2000);
+            }
+
+            const toast = document.createElement('div');
+            toast.innerHTML = '✅ <b>Copied!</b><br>HTML code copied successfully.<br><span style="font-size:12px; font-weight:normal;">You can paste it into a new .html file.</span>';
+            Object.assign(toast.style, {
+                position: 'fixed',
+                bottom: '30px',
+                right: '30px',
+                background: '#212529',
+                color: 'white',
+                padding: '15px 20px',
+                borderRadius: '8px',
+                boxShadow: '0 8px 16px rgba(0,0,0,0.2)',
+                fontFamily: 'Sarabun, sans-serif',
+                zIndex: '9999',
+                opacity: '0',
+                transition: 'opacity 0.3s ease-in-out',
+                textAlign: 'center',
+                lineHeight: '1.4'
             });
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.style.opacity = '1', 10);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        newspaperEl.addEventListener('dblclick', function(e) {
+            window.getSelection().removeAllRanges();
+            exportNewspaperHTML();
         });
     </script>
 </body>
