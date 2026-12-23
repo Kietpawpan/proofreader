@@ -17,6 +17,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,900;1,400;1,900&family=Pridi:wght@700&family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 
+    <!-- KaTeX: math equations -->
+    <link id="katex-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" integrity="sha384-5TcZemv2l/9On385z///+d7MSYlvIEw9FuZTIdZ14vJLqWphw7e7ZPuOiCHJcFCP" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js" integrity="sha384-cMkvdD8LoxVzGF/RPUKAcvmm49FQ0oxwDF3BGKtDXcEc+T1b2N+teh/OJfpU0jr6" crossorigin="anonymous"></script>
+
     <style>
         body { 
             font-family: Lora; 
@@ -448,6 +452,54 @@
         }
         .close-button:hover { background: #555; }
 
+        /* Math equations */
+        .katex { font-size: 1.08em; }
+        .katex .brahmic_fallback { font-family: 'Sarabun', sans-serif; }
+        .katex-display { margin: 0.6em 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; break-inside: avoid; }
+        .math-source { font-family: monospace; }
+
+        dialog.math-dialog {
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            width: 640px;
+            max-width: 94vw;
+            box-sizing: border-box;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            color: #212529;
+        }
+        dialog.math-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+        .math-dialog h3 { margin: 0 0 12px 0; font-family: 'Playfair Display'; }
+        .math-palette { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+        .math-palette button { min-width: 40px; min-height: 38px; font-weight: normal; }
+        #math-input {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            box-sizing: border-box;
+            font-family: monospace;
+            font-size: 16px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            resize: vertical;
+        }
+        #math-preview {
+            min-height: 60px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px dashed #ced4da;
+            border-radius: 8px;
+            background: #fdfbf7;
+            font-size: 18px;
+            text-align: center;
+            overflow-x: auto;
+        }
+        #math-preview .math-error { color: #dc3545; font-size: 14px; }
+        .math-options { display: flex; flex-wrap: wrap; gap: 18px; }
+        .math-options label { font-weight: normal; cursor: pointer; margin: 0; }
+        .math-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; }
+        .math-actions button { padding: 9px 18px; font-size: 14px; }
+
         /* Authentication Overlay Styles */
         #auth-overlay {
             position: fixed;
@@ -606,6 +658,7 @@
                             <button type="button" class="btn-format" title="Bold (Ctrl+B)" onmousedown="event.preventDefault(); formatEditor('draft', 'bold')"><b>B</b></button>
                             <button type="button" class="btn-format" title="Italic (Ctrl+I)" onmousedown="event.preventDefault(); formatEditor('draft', 'italic')"><i>I</i></button>
                             <button type="button" class="btn-format" title="Underline (Ctrl+U)" onmousedown="event.preventDefault(); formatEditor('draft', 'underline')"><u>U</u></button>
+                            <button type="button" class="btn-format" title="Insert or edit equation" onmousedown="event.preventDefault()" onclick="openMathDialog('draft')">∑ Equation</button>
                         </div>
                         <button type="button" class="btn-clear" onclick="clearDraftText()">🗑 Clear Data</button>
                     </div>
@@ -621,6 +674,7 @@
                             <button type="button" class="btn-format" title="Bold (Ctrl+B)" onmousedown="event.preventDefault(); formatEditor('final', 'bold')"><b>B</b></button>
                             <button type="button" class="btn-format" title="Italic (Ctrl+I)" onmousedown="event.preventDefault(); formatEditor('final', 'italic')"><i>I</i></button>
                             <button type="button" class="btn-format" title="Underline (Ctrl+U)" onmousedown="event.preventDefault(); formatEditor('final', 'underline')"><u>U</u></button>
+                            <button type="button" class="btn-format" title="Insert or edit equation" onmousedown="event.preventDefault()" onclick="openMathDialog('final')">∑ Equation</button>
                         </div>
                         <button type="button" class="btn-clear" onclick="clearFinalText()">🗑️ Clear Data</button>
                         <button class="btn-copy" id="copyBtn" onclick="copyFinalText()">📋 Copy</button>
@@ -665,11 +719,233 @@
 
             <div class="nyt-footer" id="nyt-footer-display"></div>
         </div>
+
+        <dialog id="math-dialog" class="math-dialog" aria-labelledby="math-dialog-title">
+            <h3 id="math-dialog-title">Equation</h3>
+            <div class="math-palette" id="math-palette"></div>
+            <label for="math-input">LaTeX:</label>
+            <textarea id="math-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="E = mc^2"></textarea>
+            <div id="math-preview" aria-live="polite"></div>
+            <div class="math-options">
+                <label><input type="radio" name="math-mode" value="inline" checked> In line with text</label>
+                <label><input type="radio" name="math-mode" value="display"> On its own line, centered</label>
+            </div>
+            <div class="math-actions">
+                <button type="button" class="btn-format" onclick="document.getElementById('math-dialog').close()">Cancel</button>
+                <button type="button" class="btn-proofread" id="math-insert" onclick="insertMath()">Insert</button>
+            </div>
+        </dialog>
     </div>
 
     <script>
         const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbySUJvCYbctRhB00m_h5_8w5sA-FBy5gM-sCMeAOavM5g2dTQH6pTAUtc0jlEyTQvKK/exec';
         let appSecretKey = '';
+
+        /* --- Math equations (LaTeX, rendered with KaTeX) ---
+           Editors hold the LaTeX source: \( ... \) or $ ... $ inline, \[ ... \] or $$ ... $$ on its own line. */
+        function escapeHTML(text) {
+            return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // Undo what the editor / AI may have added inside an equation: formatting tags, entities, line breaks
+        function cleanMathSource(tex) {
+            return tex
+                .replace(/<\/?(?:b|strong|i|em|u)>/gi, '')
+                .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+                .replace(/\s*\n\s*/g, ' ')
+                .trim();
+        }
+
+        function findMath(text) {
+            const re = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|\$([^\s$](?:[^$\n]*[^\s$\\])?)\$(?![\d$])/g;
+            const found = [];
+            let m;
+            while ((m = re.exec(text))) {
+                const single = m[4];
+                if (single !== undefined) {
+                    // A lone $ is usually money, so require something that looks like math
+                    const looksLikeMath = /[\\^_=+<>]|&[lg]t;/.test(single) || /^[A-Za-z]$/.test(single);
+                    if (!looksLikeMath || /[\w\\$]/.test(text[m.index - 1] || '')) {
+                        re.lastIndex = m.index + 1;
+                        continue;
+                    }
+                }
+                const display = m[1] !== undefined || m[2] !== undefined;
+                const tex = cleanMathSource(m[1] || m[2] || m[3] || single);
+                if (tex) found.push({ start: m.index, end: re.lastIndex, tex, display });
+            }
+            return found;
+        }
+
+        function replaceMath(text, fn) {
+            let out = '';
+            let pos = 0;
+            findMath(text).forEach(m => {
+                out += text.slice(pos, m.start) + fn(m);
+                pos = m.end;
+            });
+            return out + text.slice(pos);
+        }
+
+        function mathToSource(m) {
+            return m.display ? `\\[${m.tex}\\]` : `\\(${m.tex}\\)`;
+        }
+
+        function renderMath(m, throwOnError = false) {
+            if (!window.katex) return `<span class="math-source">${escapeHTML(mathToSource(m))}</span>`;
+            // Thai words must sit inside \text{} for vowels and tone marks to be placed correctly
+            const tex = m.tex.replace(/[\u0E00-\u0E7F]+(?: +[\u0E00-\u0E7F]+)*/g, '\\text{$&}');
+            return katex.renderToString(tex, { displayMode: m.display, throwOnError, strict: false });
+        }
+
+        // Extra AI instruction, only sent when the text contains equations
+        function mathInstruction(text) {
+            return findMath(text).length === 0 ? '' :
+                " Also copy every LaTeX equation exactly as written, including its delimiters \\( \\), \\[ \\], $ $ or $$ $$; never translate, simplify, reformat or remove an equation, and keep \\[ \\] equations on a line of their own.";
+        }
+
+        // Shrink wide equations to fit a newspaper column (scrolls if still too wide)
+        async function fitDisplayMath(container) {
+            const equations = Array.from(container.querySelectorAll('.katex-display'));
+            if (equations.length === 0) return;
+            equations.forEach(el => el.getBoundingClientRect());
+            await document.fonts.ready;
+            equations.forEach(el => {
+                el.style.fontSize = '';
+                if (el.scrollWidth > el.clientWidth && el.clientWidth > 0) {
+                    el.style.fontSize = Math.max(0.6, Math.floor(el.clientWidth / el.scrollWidth * 97) / 100) + 'em';
+                }
+            });
+        }
+
+        const MATH_TEMPLATES = [
+            // [button label, title, LaTeX; the cursor or selected text goes in the first {}]
+            ['\\frac{a}{b}', 'Fraction', '\\frac{}{}'],
+            ['x^n', 'Superscript', '^{}'],
+            ['x_i', 'Subscript', '_{}'],
+            ['\\sqrt{x}', 'Square root', '\\sqrt{}'],
+            ['\\bar{x}', 'Mean (bar)', '\\bar{}'],
+            ['(\\,)', 'Auto-sized brackets', '\\left({}\\right)'],
+            ['\\sum', 'Sum', '\\sum_{i=1}^{n} '],
+            ['\\int', 'Integral', '\\int_{a}^{b} '],
+            ['\\text{Aa}', 'Plain text', '\\text{}'],
+            ['\\times', 'Multiply', '\\times '],
+            ['\\div', 'Divide', '\\div '],
+            ['\\pm', 'Plus-minus', '\\pm '],
+            ['\\le', 'Less than or equal', '\\le '],
+            ['\\ge', 'Greater than or equal', '\\ge '],
+            ['\\ne', 'Not equal', '\\ne '],
+            ['\\approx', 'Approximately', '\\approx '],
+            ['\\to', 'Arrow', '\\to '],
+            ['\\infty', 'Infinity', '\\infty '],
+            ['^\\circ', 'Degree', '^\\circ '],
+            ['\\pi', 'pi', '\\pi '],
+            ['\\mu', 'mu', '\\mu '],
+            ['\\sigma', 'sigma', '\\sigma '],
+            ['\\Delta', 'Delta', '\\Delta '],
+            ['\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}', 'Matrix', '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}']
+        ];
+
+        const mathDialog = document.getElementById('math-dialog');
+        const mathInput = document.getElementById('math-input');
+        let mathTarget = null; // { editorId, range, ownLine }
+
+        MATH_TEMPLATES.forEach(([label, title, tex]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-format';
+            btn.title = title;
+            btn.setAttribute('aria-label', title);
+            btn.innerHTML = renderMath({ tex: label, display: false });
+            btn.addEventListener('mousedown', e => e.preventDefault());
+            btn.addEventListener('click', () => {
+                const { selectionStart: start, selectionEnd: end, value } = mathInput;
+                const slot = tex.indexOf('{}');
+                const selected = value.slice(start, end);
+                const text = slot < 0 ? selected + tex : tex.slice(0, slot + 1) + selected + tex.slice(slot + 1);
+                mathInput.focus();
+                mathInput.setRangeText(text, start, end, 'end');
+                if (slot >= 0) {
+                    const caret = start + slot + 1 + selected.length;
+                    mathInput.setSelectionRange(caret, caret);
+                }
+                updateMathPreview();
+            });
+            document.getElementById('math-palette').appendChild(btn);
+        });
+
+        // Accept LaTeX pasted into the dialog with or without delimiters
+        function readMathDialog() {
+            const raw = mathInput.value.trim();
+            const [m] = findMath(raw);
+            const tex = m && m.start === 0 && m.end === raw.length ? m.tex : raw.replace(/\s*\n\s*/g, ' ');
+            return { tex, display: document.querySelector('input[name="math-mode"]:checked').value === 'display' };
+        }
+
+        function updateMathPreview() {
+            const preview = document.getElementById('math-preview');
+            const m = readMathDialog();
+            let valid = m.tex !== '';
+            try {
+                preview.innerHTML = valid ? renderMath(m, true) : '';
+            } catch (err) {
+                valid = false;
+                preview.innerHTML = `<span class="math-error">${escapeHTML(err.message)}</span>`;
+            }
+            document.getElementById('math-insert').disabled = !valid;
+            document.getElementById('math-insert').style.opacity = valid ? '1' : '0.5';
+        }
+
+        function openMathDialog(editorId) {
+            const editor = document.getElementById(editorId);
+            const sel = window.getSelection();
+            let range;
+            if (sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+                range = sel.getRangeAt(0).cloneRange();
+            } else {
+                range = document.createRange();
+                range.selectNodeContents(editor);
+                range.collapse(false);
+            }
+
+            // Cursor or selection inside an existing equation: edit that equation
+            let existing = null;
+            const node = range.startContainer;
+            if (node.nodeType === Node.TEXT_NODE && node === range.endContainer) {
+                existing = findMath(node.textContent).find(m => m.start <= range.startOffset && m.end >= range.endOffset
+                    && !(range.collapsed && (m.start === range.startOffset || m.end === range.endOffset)));
+                if (existing) {
+                    range.setStart(node, existing.start);
+                    range.setEnd(node, existing.end);
+                }
+            }
+
+            mathTarget = { editorId, range, ownLine: !!existing && existing.display };
+            mathInput.value = existing ? existing.tex : range.toString().trim();
+            const mode = existing && existing.display ? 'display' : 'inline';
+            document.querySelector(`input[name="math-mode"][value="${mode}"]`).checked = true;
+            document.getElementById('math-insert').innerText = existing ? 'Update' : 'Insert';
+            updateMathPreview();
+            mathDialog.showModal();
+            mathInput.focus();
+        }
+
+        function insertMath() {
+            const m = readMathDialog();
+            if (!m.tex || !mathTarget) return;
+            const { editorId, range, ownLine } = mathTarget;
+            mathDialog.close();
+            document.getElementById(editorId).focus();
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            const source = escapeHTML(mathToSource(m));
+            // execCommand keeps Ctrl+Z working
+            document.execCommand('insertHTML', false, m.display && !ownLine ? `<br>${source}<br>` : source);
+        }
+
+        mathInput.addEventListener('input', updateMathPreview);
+        document.querySelectorAll('input[name="math-mode"]').forEach(el => el.addEventListener('change', updateMathPreview));
 
         /* --- Rich Text Formatting & Paste Sanitization --- */
         function formatEditor(editorId, command) {
@@ -876,9 +1152,12 @@
         }
 
         /* Safely parse <b>, <strong>, <i>, <em>, <u> and Markdown (**bold**, *italic*, __underline__) */
-        function parseMarkdown(text) {
+        /* Equations are set aside first so * and _ inside them are not read as Markdown.
+           With showMath they are rendered; otherwise their LaTeX source is kept (for the editors). */
+        function parseMarkdown(text, showMath = false) {
             if (!text) return '';
-            let safeText = text
+            const equations = [];
+            let safeText = replaceMath(text, m => `\uE000${equations.push(m) - 1}\uE001`)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;");
@@ -891,7 +1170,8 @@
             safeText = safeText.replace(/__(.*?)__/g, '<u>$1</u>');
             safeText = safeText.replace(/(^|[^\*])\*([^\*]+?)\*(?!\*)/g, '$1<i>$2</i>');
             safeText = safeText.replace(/(^|[^_])_([^_]+?)_(?!_)/g, '$1<i>$2</i>');
-            return safeText;
+            return safeText.replace(/\uE000(\d+)\uE001/g, (_, n) =>
+                showMath ? renderMath(equations[n]) : escapeHTML(mathToSource(equations[n])));
         }
 
         /* --- Authentication --- */
@@ -1084,7 +1364,7 @@
             showLoader('AI is rewriting the content, please wait...');
 
             const instructionPrompt = "You MUST format the output strictly as follows without using any labels like 'Title:' or 'Subtitle:'. Paragraph 1 must be the Title. Paragraph 2 must be the Subtitle. Paragraph 3 must be the Image Caption. Paragraph 4 and onwards must be the Main Content. IMPORTANT: Preserve any HTML formatting tags such as <b>, <i>, and <u> on the corresponding words or phrases in your rewritten output.\n\nOriginal Text to rewrite:\n";
-            const augmentedDraft = instructionPrompt + draftHTML;
+            const augmentedDraft = instructionPrompt.replace("\n\nOriginal", mathInstruction(draftHTML) + "\n\nOriginal") + draftHTML;
 
             try {
                 const response = await fetch(SCRIPT_URL, {
@@ -1114,7 +1394,7 @@
         }
 
         /* Append styled text segment into <del>, <ins>, or <span> while preserving <b>, <i>, <u> */
-        function appendStyledRun(container, textStr, styleSlice) {
+        function appendStyledRun(container, textStr, styleSlice, equations) {
             let runText = '';
             let cur = styleSlice.length > 0 ? styleSlice[0] : { b: false, i: false, u: false };
 
@@ -1138,6 +1418,13 @@
                     continue;
                 }
 
+                if (equations.has(ch)) {
+                    flushRun(runText, cur);
+                    runText = '';
+                    container.insertAdjacentHTML('beforeend', renderMath(equations.get(ch)));
+                    continue;
+                }
+
                 if (st.b !== cur.b || st.i !== cur.i || st.u !== cur.u) {
                     flushRun(runText, cur);
                     runText = ch;
@@ -1149,9 +1436,30 @@
             flushRun(runText, cur);
         }
 
+        /* Replace each equation with one private-use character so it is compared as a whole.
+           The same equation gets the same character in both texts. */
+        function collapseMath(data, equations) {
+            let plainText = '';
+            const styles = [];
+            let pos = 0;
+            findMath(data.plainText).forEach(m => {
+                const key = mathToSource(m);
+                let mark = [...equations.keys()].find(k => mathToSource(equations.get(k)) === key);
+                if (!mark) {
+                    mark = String.fromCharCode(0xE000 + equations.size);
+                    equations.set(mark, m);
+                }
+                plainText += data.plainText.slice(pos, m.start) + mark;
+                styles.push(...data.styles.slice(pos, m.start), data.styles[m.start]);
+                pos = m.end;
+            });
+            return { plainText: plainText + data.plainText.slice(pos), styles: styles.concat(data.styles.slice(pos)) };
+        }
+
         function compareTexts() {
-            const draftData = extractTextAndStyles(document.getElementById('draft'));
-            const finalData = extractTextAndStyles(document.getElementById('final'));
+            const equations = new Map();
+            const draftData = collapseMath(extractTextAndStyles(document.getElementById('draft')), equations);
+            const finalData = collapseMath(extractTextAndStyles(document.getElementById('final')), equations);
             const resultDiv = document.getElementById('result-proofread');
             const newspaperDiv = document.getElementById('result-newspaper');
 
@@ -1188,7 +1496,7 @@
                     finalIdx += len;
                 }
 
-                appendStyledRun(span, part.value, styleSlice);
+                appendStyledRun(span, part.value, styleSlice, equations);
                 fragment.appendChild(span);
             });
 
@@ -1234,8 +1542,10 @@
             const currentStyle = document.getElementById('ai-style').value;
             const aiModel = document.getElementById('ai-model').value; 
 
-            const thaiCharCount = (finalPlain.match(/[\u0E00-\u0E7F]/g) || []).length;
-            const engCharCount = (finalPlain.match(/[a-zA-Z]/g) || []).length;
+            // LaTeX commands are not English words, so leave equations out of language detection
+            const proseOnly = replaceMath(finalPlain, () => ' ');
+            const thaiCharCount = (proseOnly.match(/[\u0E00-\u0E7F]/g) || []).length;
+            const engCharCount = (proseOnly.match(/[a-zA-Z]/g) || []).length;
 
             let needsTranslation = false;
 
@@ -1253,7 +1563,7 @@
                     
                     showLoader('AI is translating content to Thai, please wait...');
                     
-                    const translatePrompt = "TRANSLATE THE FOLLOWING TEXT INTO THAI. Ensure the output is entirely in Thai. You MUST format the output strictly as follows without using any labels like 'Title:' or 'Subtitle:'. Paragraph 1 must be the Title. Paragraph 2 must be the Subtitle. Paragraph 3 must be the Image Caption. Paragraph 4 and onwards must be the Main Content. IMPORTANT: Preserve any HTML formatting tags such as <b>, <i>, and <u> on the corresponding translated words.\n\nOriginal Text:\n" + finalHTML;
+                    const translatePrompt = "TRANSLATE THE FOLLOWING TEXT INTO THAI. Ensure the output is entirely in Thai. You MUST format the output strictly as follows without using any labels like 'Title:' or 'Subtitle:'. Paragraph 1 must be the Title. Paragraph 2 must be the Subtitle. Paragraph 3 must be the Image Caption. Paragraph 4 and onwards must be the Main Content. IMPORTANT: Preserve any HTML formatting tags such as <b>, <i>, and <u> on the corresponding translated words." + mathInstruction(finalHTML) + "\n\nOriginal Text:\n" + finalHTML;
                     
                     try {
                         const response = await fetch(SCRIPT_URL, {
@@ -1290,7 +1600,7 @@
                     
                     showLoader('Translating to English via AI. Please wait...');
                     
-                    const translatePrompt = "TRANSLATE THE FOLLOWING TEXT INTO ENGLISH. Ensure the output is entirely in English. Adapt the tone to the style of " + currentStyle + ". You MUST format the output strictly as follows without using any labels like 'Title:' or 'Subtitle:'. Paragraph 1 must be the Title. Paragraph 2 must be the Subtitle. Paragraph 3 must be the Image Caption. Paragraph 4 and onwards must be the Main Content. IMPORTANT: Preserve any HTML formatting tags such as <b>, <i>, and <u> on the corresponding translated words.\n\nOriginal Text:\n" + finalHTML;
+                    const translatePrompt = "TRANSLATE THE FOLLOWING TEXT INTO ENGLISH. Ensure the output is entirely in English. Adapt the tone to the style of " + currentStyle + ". You MUST format the output strictly as follows without using any labels like 'Title:' or 'Subtitle:'. Paragraph 1 must be the Title. Paragraph 2 must be the Subtitle. Paragraph 3 must be the Image Caption. Paragraph 4 and onwards must be the Main Content. IMPORTANT: Preserve any HTML formatting tags such as <b>, <i>, and <u> on the corresponding translated words." + mathInstruction(finalHTML) + "\n\nOriginal Text:\n" + finalHTML;
                     
                     try {
                         const response = await fetch(SCRIPT_URL, {
@@ -1314,10 +1624,12 @@
                 }
             }
 
+            // Keep an equation written over several lines in one paragraph
+            processedText = replaceMath(processedText, m => escapeHTML(mathToSource(m)));
             const paragraphs = processedText.split(/\n+/).filter(p => p.trim() !== '');
             
             if (paragraphs.length >= 1) {
-                titleDiv.innerHTML = parseMarkdown(paragraphs[0]);
+                titleDiv.innerHTML = parseMarkdown(paragraphs[0], true);
             }
 
             let newContentHTML = '';
@@ -1345,14 +1657,14 @@
             }
 
             if (paragraphs.length >= 2) {
-                newContentHTML += `<div class="nyt-inline-subheading">${parseMarkdown(paragraphs[1])}</div>`;
+                newContentHTML += `<div class="nyt-inline-subheading">${parseMarkdown(paragraphs[1], true)}</div>`;
                 
                 let imageCaption = '';
                 let bodyPars = [];
 
                 if (uploadedImageSrc) {
                     if (paragraphs.length >= 3) {
-                        imageCaption = parseMarkdown(paragraphs[2]);
+                        imageCaption = parseMarkdown(paragraphs[2], true);
                         bodyPars = paragraphs.slice(3); 
                     }
                     
@@ -1367,7 +1679,7 @@
                 }
 
                 if (bodyPars.length > 0) {
-                    newContentHTML += bodyPars.map(p => `<p>${parseMarkdown(p)}</p>`).join('');
+                    newContentHTML += bodyPars.map(p => `<p>${parseMarkdown(p, true)}</p>`).join('');
                 } else if (!uploadedImageSrc) {
                     newContentHTML += `<p>${noContentMsg}</p>`;
                 }
@@ -1384,6 +1696,7 @@
             }
 
             contentDiv.innerHTML = newContentHTML;
+            fitDisplayMath(newspaperDiv);
 
             const now = new Date();
             const hour = now.getHours();
@@ -1527,6 +1840,7 @@
             <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">`;
             
             const newspaperNode = newspaperEl.cloneNode(true);
+            const mathCss = newspaperNode.querySelector('.katex') ? document.getElementById('katex-css').outerHTML : '';
             newspaperNode.style.display = 'block';
             newspaperNode.style.margin = '40px auto';
 
@@ -1537,6 +1851,7 @@
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>The Siam Times</title>
             ${fonts}
+            ${mathCss}
             <style>
                 ${styles}
                 body { background: #e9ecef; margin: 0; padding: 20px; }
