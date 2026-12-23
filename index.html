@@ -1023,7 +1023,7 @@
                 let cleanedHTML = tempDiv.innerHTML.replace(/(<br\s*\/?>\s*)+$/i, '');
                 document.execCommand('insertHTML', false, cleanedHTML);
             } else if (textData) {
-                const escaped = parseMarkdown(textData).replace(/\r?\n/g, '<br>');
+                const escaped = parseMarkdown(textData.replace(/&/g, '&amp;')).replace(/\r?\n/g, '<br>');
                 document.execCommand('insertHTML', false, escaped);
             }
         }
@@ -1157,13 +1157,9 @@
         function parseMarkdown(text, showMath = false) {
             if (!text) return '';
             const equations = [];
+            // Keep allowed formatting tags and characters that are already escaped; escape the rest
             let safeText = replaceMath(text, m => `\uE000${equations.push(m) - 1}\uE001`)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;");
-
-            // Restore allowed HTML formatting tags (<b>, <strong>, <i>, <em>, <u>)
-            safeText = safeText.replace(/&lt;(\/?(b|strong|i|em|u))&gt;/gi, '<$1>');
+                .replace(/<\/?(?:b|strong|i|em|u)>|&(?:amp|lt|gt);|[&<>]/gi, t => t.length > 1 ? t : escapeHTML(t));
 
             // Support Markdown formatting as well
             safeText = safeText.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
